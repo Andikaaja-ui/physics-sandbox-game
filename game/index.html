@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtuh! Sandbox Fisika</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #1b2a3a; font-family: "Segoe UI", system-ui, sans-serif; color: #eef3f7; overflow: hidden; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #12202e; border-bottom: 2px solid #2c4356; }
+  header h1 { font-size: 20px; letter-spacing: 1px; color: #ffd166; white-space: nowrap; }
+  header h1 small { color: #9fc3dd; font-size: 12px; letter-spacing: 0; }
+  #toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tool { background: #23405a; color: #eef3f7; border: 2px solid #3a5a75; border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  .tool:hover { background: #2e5378; }
+  .tool.active { background: #ffd166; color: #1b2a3a; border-color: #ffd166; font-weight: 700; }
+  .mat { background: #1d3347; color: #cfe3f2; border: 2px solid #3a5a75; border-radius: 8px; padding: 6px 9px; font-size: 13px; cursor: pointer; }
+  .mat.active { background: #7bc47f; color: #12202e; border-color: #7bc47f; font-weight: 700; }
+  #stage { flex: 1; display: flex; min-height: 0; }
+  #wrap { flex: 1; position: relative; min-width: 0; }
+  canvas { display: block; width: 100%; height: 100%; background: #87b5d6; cursor: crosshair; }
+  #hint { position: absolute; left: 10px; bottom: 8px; background: rgba(18,32,46,.78); padding: 6px 10px; border-radius: 8px; font-size: 12px; color: #d7e6f2; pointer-events: none; }
+  aside { width: 250px; background: #12202e; border-left: 2px solid #2c4356; padding: 12px; overflow-y: auto; }
+  aside h2 { font-size: 15px; color: #ffd166; margin-bottom: 8px; }
+  .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #22394e; }
+  .stat b { color: #ffd166; }
+  .mission { background: #1d3347; border: 1px solid #3a5a75; border-radius: 8px; padding: 8px; margin: 8px 0; font-size: 13px; }
+  .mission h3 { font-size: 13px; margin-bottom: 4px; }
+  .mission .stars { color: #ffd166; letter-spacing: 2px; }
+  .mission.done { border-color: #7bc47f; }
+  .mission button { margin-top: 6px; background: #ffd166; color: #1b2a3a; border: 0; border-radius: 6px; padding: 5px 9px; font-weight: 700; cursor: pointer; }
+  .mission p { color: #b9d2e4; font-size: 12px; }
+  #controls { display: flex; gap: 8px; align-items: center; padding: 8px 14px; background: #12202e; border-top: 2px solid #2c4356; flex-wrap: wrap; }
+  #controls button { background: #23405a; color: #eef3f7; border: 2px solid #3a5a75; border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  #controls button:hover { background: #2e5378; }
+  #controls label { font-size: 13px; }
+  #controls input[type=range] { width: 140px; }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: #ffd166; color: #1b2a3a; font-weight: 700; padding: 8px 16px; border-radius: 20px; display: none; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>RUNTUH! <small>sandbox fisika</small></h1>
+    <div id="toolbar" role="toolbar" aria-label="Alat bangun">
+      <button class="tool active" data-tool="grab" title="Pegang dan seret benda (G)">✋ Pegang</button>
+      <button class="tool" data-tool="plank" title="Balok (1)">🪵 Balok</button>
+      <button class="tool" data-tool="box" title="Kotak (2)">⬛ Kotak</button>
+      <button class="tool" data-tool="ball" title="Bola (3)">⚽ Bola</button>
+      <button class="tool" data-tool="wreck" title="Bola penghancur (4)">🏗️ Derek</button>
+      <button class="tool" data-tool="bomb" title="Bom (5)">💥 Bom</button>
+      <button class="tool" data-tool="erase" title="Hapus (6)">🧹 Hapus</button>
+      <span style="width:8px"></span>
+      <button class="mat active" data-mat="wood">Kayu</button>
+      <button class="mat" data-mat="steel">Baja</button>
+      <button class="mat" data-mat="stone">Batu</button>
+    </div>
+  </header>
+  <div id="stage">
+    <div id="wrap">
+      <canvas id="game" width="1280" height="720"></canvas>
+      <div id="hint">Klik-seret untuk membangun · roda mouse = putar balok · Spasi = jeda · R = reset</div>
+      <div id="toast"></div>
+    </div>
+    <aside>
+      <h2>📋 Misi</h2>
+      <div id="missions"></div>
+      <h2 style="margin-top:14px">📊 Statistik</h2>
+      <div class="stat"><span>Skor</span><b id="stat-score">0</b></div>
+      <div class="stat"><span>Tinggi menara</span><b id="stat-height">0 m</b></div>
+      <div class="stat"><span>Kestabilan</span><b id="stat-stable">100%</b></div>
+      <div class="stat"><span>Benda</span><b id="stat-parts">0</b></div>
+      <div class="stat"><span>Bintang</span><b id="stat-stars">☆☆☆☆☆☆☆☆☆</b></div>
+      <p style="font-size:12px;color:#9fc3dd;margin-top:10px">Bangun menara, jembatan, dan kendaraan — lalu runtuhkan! Balok kayu lentur tapi mudah patah, baja kuat, batu berat.</p>
+    </aside>
+  </div>
+  <div id="controls">
+    <button id="btn-pause">⏸ Jeda</button>
+    <button id="btn-reset">↺ Reset</button>
+    <button id="btn-quake">🌋 Gempa</button>
+    <button id="btn-tower">🏰 Menara contoh</button>
+    <button id="btn-bridge">🌉 Jembatan contoh</button>
+    <label>Gravitasi <input id="gravity" type="range" min="2" max="20" value="10"> <span id="gravity-val">1.0×</span></label>
+    <label style="margin-left:8px"><input id="sound" type="checkbox" checked> Suara</label>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
